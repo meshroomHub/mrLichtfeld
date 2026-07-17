@@ -1,4 +1,4 @@
-__version__ = "1.0"
+__version__ = "1.2"
 
 from meshroom.core import desc
 
@@ -14,7 +14,7 @@ class LichtFeldStudio(desc.CommandLineNode):
     `commandLine` with an absolute path to the binary).
     """
 
-    category = "GaussianSplatting"
+    category = "Gaussian Splatting/LichtFeld"
     documentation = """
         Loads a COLMAP dataset and runs Gaussian Splatting optimization.
         Strategy, SH degree and Gaussian budget are exposed as parameters.
@@ -29,7 +29,7 @@ class LichtFeldStudio(desc.CommandLineNode):
     cpu = desc.Level.NORMAL
 
     commandLine = lambda node: " ".join(filter(None, [
-        "LichtFeld-Studio --headless",
+        "LichtFeld-Studio --headless --export ply --output-name=model",
        f"-d {node.dataPath.value}",
        f"-o {node.output.value}",
        f"-i {node.iter.value}",
@@ -39,6 +39,12 @@ class LichtFeldStudio(desc.CommandLineNode):
        (f"--max-cap {node.maxCap.value}" if node.maxCap.value > 0 else None),
        (f'--init "{node.init.value}"' if node.init.value else "--random" if node.random.value else None),
        (f'--resume "{node.resume.value}"' if node.resume.value else None),
+       (f"--stop-at {node.stopAt.value}" if node.stopAt.value > 0 else None),
+       (f'--config "{node.configFile.value}"' if node.configFile.value else None),
+       ("--no-alpha-as-mask" if not node.useMask.value else None),
+       ("--invert-masks" if node.invertMasks.value else None),
+       ("--mask-mode ignore" if node.useMask.value and not node.segment.value else None),
+       ("--mask-mode segment" if node.segment.value else None),
        ("--train" if node.train.value else None),
        ]))
 
@@ -55,12 +61,37 @@ class LichtFeldStudio(desc.CommandLineNode):
             description="Name of the images subfolder inside the dataset.",
             value="images",
         ),
+        desc.BoolParam(
+            name="useMask",
+            label="Use Mask",
+            description="Masked-out pixels according to the alpha channel of RGBA images.",
+            value=False,
+        ),
+        desc.BoolParam(
+            name="invertMasks",
+            label="Invert Masks",
+            description="",
+            value=False,
+        ),
+        desc.BoolParam(
+            name="segment",
+            label="Segment",
+            description="",
+            value=False,
+            enabled=lambda node: node.useMask.value,
+        ),
         desc.IntParam(
             name="iter",
             label="Iterations",
             description="Number of training iterations.",
             value=30000,
             range=(1000, 100000, 1000),
+        ),
+        desc.File(
+            name="configFile",
+            label="Configuration File",
+            description="Configuration File.",
+            value="",
         ),
         desc.ChoiceParam(
             name="strategy",
@@ -109,6 +140,19 @@ class LichtFeldStudio(desc.CommandLineNode):
             value="",
             advanced=True,
         ),
+        desc.IntParam(
+            name="stopAt",
+            label="Stop At Iteration",
+            description="Stop training at iteration N (per-run CLI bound). Set for\n"
+                        "chained training splits (e.g. 3 nodes with stopAt=10000,\n"
+                        "20000, then unset). The MRNF densification schedule stays\n"
+                        "calibrated for `iter` end-to-end; only this run halts early\n"
+                        "and writes a `.resume` at N for the next node to pick up.\n"
+                        "0 = disabled (train up to `iter`).",
+            value=0,
+            range=(0, 100000, 1000),
+            advanced=True,
+        ),
         desc.BoolParam(
             name="train",
             label="Auto-Start Training",
@@ -121,8 +165,22 @@ class LichtFeldStudio(desc.CommandLineNode):
     outputs = [
         desc.File(
             name="output",
-            label="Output",
+            label="Output Folder",
             description="Output directory holding checkpoints and exported splats.",
             value="{nodeCacheFolder}",
+        ),
+        desc.File(
+            name="outputModel",
+            label="Output Model",
+            description="Output '.ply' model.",
+            value="{nodeCacheFolder}/model.ply",
+        ),
+        desc.File(
+            name="checkpointFile",
+            label="Checkpoint File",
+            description="Path to the checkpoint written by this node. Wire\n"
+                        "this into the `resume` input of the next LichtFeldStudio\n"
+                        "node when chaining training in multiple stages.",
+            value="{nodeCacheFolder}/model.licht",
         ),
     ]
