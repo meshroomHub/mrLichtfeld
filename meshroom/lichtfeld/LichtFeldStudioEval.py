@@ -1,4 +1,4 @@
-__version__ = "1.0"
+__version__ = "1.2"
 
 from meshroom.core import desc
 
@@ -159,6 +159,33 @@ class LichtFeldStudioEval(desc.CommandLineNode):
                         "sanity checks but doubles disk usage of eval outputs.",
             value=False,
             enabled=lambda node: node.enableEval.value,
+        ),
+
+        # ── Depth priors (wiring only — LichtFeld doesn't consume them yet) ──
+        # LichtFeld exposes --save-depth (marked TODO in argument_parser.cpp)
+        # but no --load-depth / --depth-prior mode as of the fork's HEAD
+        # (commit 1004c084, 2026-04-08). This input is kept as a stub so a
+        # DepthAnythingV2 node can already be plugged upstream; when
+        # LichtFeld gains a depth-prior CLI flag, the commandLine lambda
+        # above just needs one line to forward it.
+        desc.File(
+            name="depthMaps",
+            label="Depth Maps (unused)",
+            description="Optional folder or file glob of per-view depth maps "
+                        "(typically the 'depthMap' output of a DepthAnythingV2 "
+                        "node). Currently ignored by LichtFeld — wiring only.",
+            value="",
+            advanced=True,
+        ),
+        desc.File(
+            name="normalMaps",
+            label="Normal Maps (unused)",
+            description="Optional folder or file glob of per-view surface "
+                        "normal maps (typically the 'normalMaps' output of a "
+                        "StableNormal node). Currently ignored by LichtFeld — "
+                        "wiring only.",
+            value="",
+            advanced=True,
         ),
     ]
 
